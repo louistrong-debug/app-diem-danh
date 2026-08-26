@@ -155,6 +155,7 @@ def load_titles():
             df_t = pd.read_excel(TITLES_FILE)
             if "Tên Tiêu đề" in df_t.columns:
                 df_t = df_t.rename(columns={"Tên Tiêu đề": "Sự kiện"})
+            # Chuẩn hóa tên cột thành "Ngày tổ chức"
             if "Ngày học" in df_t.columns:
                 df_t = df_t.rename(columns={"Ngày học": "Ngày tổ chức"})
             if "Sự kiện" not in df_t.columns or "Ngày tổ chức" not in df_t.columns:
@@ -171,7 +172,7 @@ def save_titles(df):
     if "Sự kiện" in df_save.columns:
         df_save = df_save.rename(columns={"Sự kiện": "Tên Tiêu đề"})
     if "Ngày tổ chức" in df_save.columns:
-        df_save = df_save.rename(columns={"Ngày tổ chức": "Ngày học"})
+        df_save = df_save.rename(columns={"Ngày tổ chức": "Ngày tổ chức"})
     df_save.to_excel(TITLES_FILE, index=False)
 
 
@@ -426,10 +427,10 @@ def delete_all_attendance_dialog():
 
             if "Nội dung Nghị quyết" in df_att.columns:
                 df_att = df_att.rename(columns={"Nội dung Nghị quyết": "Nội dung"})
-            df_empty = pd.DataFrame(columns=df_att.columns if not df_att.empty else ["Nội dung", "Ngày học", "Họ tên", "Phòng ban", "Chức vụ", "Thời gian điểm danh", "Mã Ảnh Drive"])
+            df_empty = pd.DataFrame(columns=df_att.columns if not df_att.empty else ["Nội dung", "Ngày tổ chức", "Họ tên", "Phòng ban", "Chức vụ", "Thời gian điểm danh", "Mã Ảnh Drive"])
             df_empty.to_excel(ATTENDANCE_FILE, index=False)
         else:
-            df_empty = pd.DataFrame(columns=["Nội dung", "Ngày học", "Họ tên", "Phòng ban", "Chức vụ", "Thời gian điểm danh", "Mã Ảnh Drive"])
+            df_empty = pd.DataFrame(columns=["Nội dung", "Ngày tổ chức", "Họ tên", "Phòng ban", "Chức vụ", "Thời gian điểm danh", "Mã Ảnh Drive"])
             df_empty.to_excel(ATTENDANCE_FILE, index=False)
 
         st.success("Đã xóa toàn bộ lịch sử điểm danh thành công.")
@@ -548,7 +549,7 @@ def main():
 
                             record_data = {
                                 "Nội dung": nq_title,
-                                "Ngày học": nq_date,
+                                "Ngày tổ chức": nq_date,
                                 "Họ tên": selected_name,
                                 "Phòng ban": default_pb,
                                 "Chức vụ": default_cv,
@@ -564,6 +565,8 @@ def main():
 
                                 if "Nội dung Nghị quyết" in df_att.columns:
                                     df_att = df_att.rename(columns={"Nội dung Nghị quyết": "Nội dung"})
+                                if "Ngày học" in df_att.columns:
+                                    df_att = df_att.rename(columns={"Ngày học": "Ngày tổ chức"})
                                 df_att = pd.concat([df_att, pd.DataFrame([record_data])], ignore_index=True)
                             else:
                                 df_att = pd.DataFrame([record_data])
@@ -830,7 +833,10 @@ def main():
                 if not df_att.empty:
                     if "Nội dung Nghị quyết" in df_att.columns:
                         df_att = df_att.rename(columns={"Nội dung Nghị quyết": "Nội dung"})
-                        df_att.to_excel(ATTENDANCE_FILE, index=False)
+                    # Chuẩn hóa tên cột ngày học thành ngày tổ chức
+                    if "Ngày học" in df_att.columns:
+                        df_att = df_att.rename(columns={"Ngày học": "Ngày tổ chức"})
+                    df_att.to_excel(ATTENDANCE_FILE, index=False)
 
                     if "Thời gian điểm danh" in df_att.columns:
                         df_att["Thời gian điểm danh"] = pd.to_datetime(
@@ -898,6 +904,8 @@ def main():
 
                                     if "Nội dung Nghị quyết" in df_att_original.columns:
                                         df_att_original = df_att_original.rename(columns={"Nội dung Nghị quyết": "Nội dung"})
+                                    if "Ngày học" in df_att_original.columns:
+                                        df_att_original = df_att_original.rename(columns={"Ngày học": "Ngày tổ chức"})
                                     
                                     matched_original = df_att_original[
                                         (df_att_original["Nội dung"] == row_to_delete["Nội dung"]) & 
@@ -929,6 +937,8 @@ def main():
 
                                             if "Nội dung Nghị quyết" in df_att_all.columns:
                                                 df_att_all = df_att_all.rename(columns={"Nội dung Nghị quyết": "Nội dung"})
+                                            if "Ngày học" in df_att_all.columns:
+                                                df_att_all = df_att_all.rename(columns={"Ngày học": "Ngày tổ chức"})
                                             
                                             df_remaining = df_att_all[df_att_all["Nội dung"] != target_event]
                                             df_remaining.to_excel(ATTENDANCE_FILE, index=False)
@@ -1120,6 +1130,9 @@ def main():
 
                     if "Nội dung Nghị quyết" in df_att_raw.columns:
                         df_att_raw = df_att_raw.rename(columns={"Nội dung Nghị quyết": "Nội dung"})
+                    if "Ngày học" in df_att_raw.columns:
+                        df_att_raw = df_att_raw.rename(columns={"Ngày học": "Ngày tổ chức"})
+                        
                     if "Tên Tiêu đề" in df_titles_raw.columns and "Sự kiện" not in df_titles_raw.columns:
                         df_titles_raw = df_titles_raw.rename(columns={"Tên Tiêu đề": "Sự kiện"})
                     if "Ngày học" in df_titles_raw.columns and "Ngày tổ chức" not in df_titles_raw.columns:
@@ -1297,16 +1310,19 @@ def main():
                                             cols_to_show = [c for c in ["STT", "Họ tên", "Phòng ban", "Chức vụ"] if c in df_missing_staff.columns]
                                             st.dataframe(df_missing_staff[cols_to_show], use_container_width=True, height=220, hide_index=True)
                                             
-                                            # Tích hợp thêm tính năng cập nhật "Vắng có phép" an toàn giữ nguyên cấu trúc
                                             st.markdown("---")
                                             selected_missing_name = st.selectbox("👉 Chọn nhân sự vắng có phép:", ["-- Chọn nhân sự --"] + df_missing_staff["Họ tên"].tolist(), key="select_excused_absence")
                                             
                                             if selected_missing_name != "-- Chọn nhân sự --":
                                                 excused_reason = st.text_input("Nhập lý do xin phép:", placeholder="Ví dụ: Phép năm, công tác, ốm...")
                                                 if st.button("💾 Xác nhận Vắng có phép", use_container_width=True):
+                                                    # Lấy chính xác Ngày tổ chức từ danh sách sự kiện gán vào record
+                                                    matched_title_row = df_titles[df_titles["Sự kiện"] == selected_detail_event]
+                                                    event_date_str = matched_title_row.iloc[0]["Ngày tổ chức"] if not matched_title_row.empty and "Ngày tổ chức" in matched_title_row.columns else datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%d/%m/%Y")
+
                                                     excused_record = {
                                                         "Nội dung": selected_detail_event,
-                                                        "Ngày học": "",
+                                                        "Ngày tổ chức": event_date_str,
                                                         "Họ tên": selected_missing_name,
                                                         "Phòng ban": df_missing_staff[df_missing_staff["Họ tên"] == selected_missing_name]["Phòng ban"].values[0] if "Phòng ban" in df_missing_staff.columns else "",
                                                         "Chức vụ": df_missing_staff[df_missing_staff["Họ tên"] == selected_missing_name]["Chức vụ"].values[0] if "Chức vụ" in df_missing_staff.columns else "",
@@ -1316,6 +1332,9 @@ def main():
                                                     
                                                     if os.path.exists(ATTENDANCE_FILE):
                                                         df_att_current = pd.read_excel(ATTENDANCE_FILE)
+                                                        # Chuẩn hóa tên cột cũ nếu có
+                                                        if "Ngày học" in df_att_current.columns:
+                                                            df_att_current = df_att_current.rename(columns={"Ngày học": "Ngày tổ chức"})
                                                         df_att_current = pd.concat([df_att_current, pd.DataFrame([excused_record])], ignore_index=True)
                                                     else:
                                                         df_att_current = pd.DataFrame([excused_record])
