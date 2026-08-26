@@ -64,7 +64,7 @@ def convert_image_to_base64(image_bytes):
 
 
 def sync_to_google():
-    """Hàm đồng bộ toàn bộ dữ liệu lên Google Sheets, giữ nguyên vẹn chuỗi Base64 của ảnh"""
+    """Hàm đồng bộ toàn bộ dữ liệu lên Google Sheets (Chỉ chạy khi bấm nút thủ công)"""
     try:
         scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
         creds_dict = dict(st.secrets["gcp_service_account"])
@@ -101,49 +101,11 @@ def sync_to_google():
         return False
 
 
-def sync_from_google_to_local():
-    """Tải dữ liệu từ Google Sheets về Local AN TOÀN (chỉ tải về nếu Cloud thực sự có dữ liệu, không ghi đè nếu cloud trống)"""
-    try:
-        scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
-        creds_dict = dict(st.secrets["gcp_service_account"])
-        creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
-        client = gspread.authorize(creds)
-        spreadsheet = client.open(SHEET_NAME)
-        
-        for sheet_key, filename in FILES_MAP.items():
-            try:
-                ws = spreadsheet.worksheet(sheet_key)
-                data = ws.get_all_records()
-                if data:  # Chỉ cập nhật khi Google Sheets thực sự có dữ liệu
-                    df_cloud = pd.DataFrame(data)
-                    
-                    if sheet_key == "ket_qua_diem_danh" and os.path.exists(filename):
-                        try:
-                            df_local = pd.read_excel(filename)
-                            if "Mã Ảnh Drive" in df_local.columns and "Mã Ảnh Drive" in df_cloud.columns:
-                                if len(df_local) == len(df_cloud):
-                                    df_cloud["Mã Ảnh Drive"] = df_local["Mã Ảnh Drive"].values
-                        except Exception:
-                            pass
-                    
-                    df_cloud.to_excel(filename, index=False)
-                else:
-                    all_values = ws.get_all_values()
-                    if all_values and len(all_values) > 1:
-                        df_cloud = pd.DataFrame(all_values[1:], columns=all_values[0])
-                        df_cloud.to_excel(filename, index=False)
-            except Exception:
-                pass
-    except Exception:
-        pass
-
-
 def load_data():
     if os.path.exists(EXCEL_FILE):
         try:
             df = pd.read_excel(EXCEL_FILE)
             if not df.empty and "Họ tên" in df.columns:
-                # Đã có dữ liệu nhân sự thật, không ghi đè mẫu
                 pass
             else:
                 raise ValueError()
@@ -211,24 +173,6 @@ def save_titles(df):
     if "Ngày tổ chức" in df_save.columns:
         df_save = df_save.rename(columns={"Ngày tổ chức": "Ngày học"})
     df_save.to_excel(TITLES_FILE, index=False)
-    
-    try:
-        scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
-        creds_dict = dict(st.secrets["gcp_service_account"])
-        creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
-        client = gspread.authorize(creds)
-        spreadsheet = client.open(SHEET_NAME)
-        ws = spreadsheet.worksheet("danh_sach_tieu_de")
-        ws.clear()
-        
-        df_clean = df.fillna("")
-        if not df_clean.empty:
-            ws.update([df_clean.columns.values.tolist()] + df_clean.astype(str).values.tolist())
-        else:
-            if len(df_clean.columns) > 0:
-                ws.update([df_clean.columns.values.tolist()])
-    except Exception:
-        pass
 
 
 def load_users():
@@ -254,7 +198,6 @@ def load_users():
 
 def save_users(df):
     df.to_excel(USER_FILE, index=False)
-    sync_to_google()
 
 
 def apply_custom_css():
@@ -432,7 +375,7 @@ def delete_confirmation_dialog(target_title):
         df_titles = load_titles()
         df_titles = df_titles[df_titles["Sự kiện"] != target_title]
         save_titles(df_titles)
-        st.success(f"Đã xóa thành công sự kiện '{target_title}' (đã đồng bộ Cloud).")
+        st.success(f"Đã xóa thành công sự kiện '{target_title}' (tại Local).")
         st.rerun()
         
     st.write("")
@@ -459,24 +402,6 @@ def delete_single_attendance_dialog(row_index_to_delete, row_data):
                 df_att = df_att.drop(index=row_index_to_delete).reset_index(drop=True)
                 df_att.to_excel(ATTENDANCE_FILE, index=False)
                 
-                try:
-                    scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
-                    creds_dict = dict(st.secrets["gcp_service_account"])
-                    creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
-                    client = gspread.authorize(creds)
-                    spreadsheet = client.open(SHEET_NAME)
-                    ws = spreadsheet.worksheet("ket_qua_diem_danh")
-                    ws.clear()
-                    
-                    df_cloud = df_att.copy().fillna("")
-                    if not df_cloud.empty:
-                        ws.update([df_cloud.columns.values.tolist()] + df_cloud.astype(str).values.tolist())
-                    else:
-                        if len(df_cloud.columns) > 0:
-                            ws.update([df_cloud.columns.values.tolist()])
-                except Exception:
-                    pass
-
                 st.success(f"Đã xóa thành công lượt điểm danh của: {row_data['Họ tên']}")
                 st.rerun()
             else:
@@ -507,19 +432,6 @@ def delete_all_attendance_dialog():
             df_empty = pd.DataFrame(columns=["Nội dung", "Ngày học", "Họ tên", "Phòng ban", "Chức vụ", "Thời gian điểm danh", "Mã Ảnh Drive"])
             df_empty.to_excel(ATTENDANCE_FILE, index=False)
 
-        try:
-            scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
-            creds_dict = dict(st.secrets["gcp_service_account"])
-            creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
-            client = gspread.authorize(creds)
-            spreadsheet = client.open(SHEET_NAME)
-            ws = spreadsheet.worksheet("ket_qua_diem_danh")
-            ws.clear()
-            if len(df_empty.columns) > 0:
-                ws.update([df_empty.columns.values.tolist()])
-        except Exception:
-            pass
-
         st.success("Đã xóa toàn bộ lịch sử điểm danh thành công.")
         st.rerun()
         
@@ -533,7 +445,7 @@ def main():
         page_title="TTTM SATRA Phạm Hùng - Hệ Thống Điểm Danh", layout="wide"
     )
     
-    sync_from_google_to_local()
+    # ❌ Đã gỡ bỏ hàm sync_from_google_to_local() chạy ngầm tự động theo đúng ý tưởng của bạn.
     apply_custom_css()
 
     query_params = st.query_params
@@ -631,7 +543,7 @@ def main():
                         vn_time = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh"))
                         formatted_time = vn_time.strftime("%d/%m/%Y %H:%M:%S")
                         
-                        with st.spinner("Đang xử lý và đồng bộ lên Cloud..."):
+                        with st.spinner("Đang lưu điểm danh vào hệ thống..."):
                             image_bytes = camera_photo.getvalue()
                             image_base64 = convert_image_to_base64(image_bytes)
 
@@ -657,18 +569,13 @@ def main():
                             else:
                                 df_att = pd.DataFrame([record_data])
                             df_att.to_excel(ATTENDANCE_FILE, index=False)
-                            
-                            sync_success = sync_to_google()
 
-                        if sync_success:
-                            for key in list(st.session_state.keys()):
-                                if "camera_input" in key:
-                                    st.session_state.pop(key)
-                                    
-                            st.balloons()
-                            success_attendance_dialog(selected_name, nq_title, formatted_time)
-                        else:
-                            st.error("❌ Đồng bộ lên Google Sheets thất bại! Vui lòng kiểm tra lại mạng và bấm xác nhận lại.")
+                        for key in list(st.session_state.keys()):
+                            if "camera_input" in key:
+                                st.session_state.pop(key)
+                                
+                        st.balloons()
+                        success_attendance_dialog(selected_name, nq_title, formatted_time)
 
     # ========================== GIAO DIỆN QUẢN TRỊ VIÊN ==========================
     else:
@@ -719,7 +626,7 @@ def main():
                 "🎯 1. Tạo QR", 
                 "📊 2. Điểm Danh", 
                 "👥 3. Nhân Sự", 
-                "🔐 4. Quản Trị User",
+                "🔐 4. Quản Trị & Đồng Bộ",
                 "📈 5. Báo Cáo Chuyên Sâu"
             ]
         else:
@@ -826,7 +733,7 @@ def main():
                             new_row = pd.DataFrame([{"Sự kiện": title_input, "Ngày tổ chức": formatted_date_str}])
                             df_titles_current = pd.concat([df_titles_current, new_row], ignore_index=True)
                             save_titles(df_titles_current)
-                            st.success("✨ Đã tạo mã QR và đồng bộ lên Cloud thành công!")
+                            st.success("✨ Đã tạo mã QR thành công!")
                             st.rerun()
 
                 if "temp_qr.png" in os.listdir() and "expire_timestamp" in st.session_state:
@@ -1026,7 +933,6 @@ def main():
                                             
                                             df_remaining = df_att_all[df_att_all["Nội dung"] != target_event]
                                             df_remaining.to_excel(ATTENDANCE_FILE, index=False)
-                                            sync_to_google() 
                                             st.success(f"Đã xóa toàn bộ điểm danh của sự kiện '{target_event}' thành công.")
                                             st.rerun()
                                     st.write("")
@@ -1067,17 +973,58 @@ def main():
                     "💡 **Lưu ý:** Bạn có thể thay thế file `danh_sach_nhan_su.xlsx` bằng danh sách thực tế của đơn vị với đúng tên các cột tương ứng."
                 )
 
-            # ------------------ TAB 4: QUẢN TRỊ USER & HỖ TRỢ KỸ THUẬT (ADMIN) ------------------
+            # ------------------ TAB 4: QUẢN TRỊ USER & ĐỒNG BỘ THỦ CÔNG (ADMIN) ------------------
             with rendered_tabs[3]:
-                st.markdown("### 🔐 Quản Trị Hệ Thống Người Dùng")
+                st.markdown("### 🔐 Quản Trị Hệ Thống & Đồng Bộ Dữ Liệu")
 
-                if st.button("🔄 Đồng bộ dữ liệu thủ công ngay", use_container_width=True):
-                    with st.spinner("Đang kết nối và đẩy dữ liệu lên Google Sheets..."):
-                        if sync_to_google():
-                            st.success("✅ Đồng bộ dữ liệu lên Google Sheets thành công!")
-                        else:
-                            st.error("❌ Lỗi đồng bộ Google Sheets.")
+                # Trung tâm điều khiển đồng bộ thủ công 2 chiều theo ý bạn
+                st.markdown("<p style='font-size: 16px; font-weight: 700; color: #1E293B;'>☁️ Trung tâm điều khiển đồng bộ Google Sheets:</p>", unsafe_allow_html=True)
+                col_sync1, col_sync2 = st.columns(2, gap="medium")
                 
+                with col_sync1:
+                    if st.button("📥 Kéo dữ liệu từ Google Sheets về", use_container_width=True):
+                        with st.spinner("Đang tải dữ liệu từ Google Sheets về hệ thống cục bộ..."):
+                            try:
+                                scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
+                                creds_dict = dict(st.secrets["gcp_service_account"])
+                                creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
+                                client = gspread.authorize(creds)
+                                spreadsheet = client.open(SHEET_NAME)
+                                
+                                for sheet_key, filename in FILES_MAP.items():
+                                    try:
+                                        ws = spreadsheet.worksheet(sheet_key)
+                                        data = ws.get_all_records()
+                                        if data:
+                                            df_cloud = pd.DataFrame(data)
+                                            if sheet_key == "ket_qua_diem_danh" and os.path.exists(filename):
+                                                try:
+                                                    df_local = pd.read_excel(filename)
+                                                    if "Mã Ảnh Drive" in df_local.columns and "Mã Ảnh Drive" in df_cloud.columns:
+                                                        if len(df_local) == len(df_cloud):
+                                                            df_cloud["Mã Ảnh Drive"] = df_local["Mã Ảnh Drive"].values
+                                                except Exception:
+                                                    pass
+                                            df_cloud.to_excel(filename, index=False)
+                                        else:
+                                            all_values = ws.get_all_values()
+                                            if all_values and len(all_values) > 1:
+                                                df_cloud = pd.DataFrame(all_values[1:], columns=all_values[0])
+                                                df_cloud.to_excel(filename, index=False)
+                                    except Exception:
+                                        pass
+                                st.success("✅ Đã kéo dữ liệu từ Google Sheets về thành công! (Hãy tải lại trang nếu cần)")
+                            except Exception as e:
+                                st.error(f"❌ Lỗi kết nối Google Sheets: {e}")
+
+                with col_sync2:
+                    if st.button("📤 Đẩy toàn bộ dữ liệu lên Google Sheets", use_container_width=True):
+                        with st.spinner("Đang đẩy dữ liệu lên Google Sheets..."):
+                            if sync_to_google():
+                                st.success("✅ Đã đồng bộ dữ liệu lên Google Sheets thành công!")
+                            else:
+                                st.error("❌ Lỗi đồng bộ lên Google Sheets.")
+
                 st.markdown("---")
 
                 df_users = load_users()
@@ -1104,7 +1051,7 @@ def main():
                                 }])
                                 df_users = pd.concat([df_users, new_u_row], ignore_index=True)
                                 save_users(df_users)
-                                st.success(f"✨ Đã tạo thành công tài khoản: **{new_username.strip()}** (đã đồng bộ Cloud)")
+                                st.success(f"✨ Đã tạo thành công tài khoản: **{new_username.strip()}** (tại Local)")
                                 st.rerun()
 
                     st.markdown("#### 🔑 Thay Đổi Mật Khẩu")
@@ -1119,7 +1066,7 @@ def main():
                             else:
                                 df_users.loc[df_users["Tên đăng nhập"] == target_user, "Mật khẩu"] = str(new_pwd).strip()
                                 save_users(df_users)
-                                st.success(f"✨ Đã đổi mật khẩu thành công cho tài khoản: **{target_user}** (đã đồng bộ Cloud)")
+                                st.success(f"✨ Đã đổi mật khẩu thành công cho tài khoản: **{target_user}**")
                                 st.rerun()
 
                 with col_u2:
@@ -1140,7 +1087,7 @@ def main():
                             else:
                                 df_users = df_users[df_users["Tên đăng nhập"] != del_user]
                                 save_users(df_users)
-                                st.success(f"🗑️ Đã xóa tài khoản '{del_user}' thành công (đã đồng bộ Cloud).")
+                                st.success(f"🗑️ Đã xóa tài khoản '{del_user}' thành công.")
                                 st.rerun()
 
                 st.markdown("---")
