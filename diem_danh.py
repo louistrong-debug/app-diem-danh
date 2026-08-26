@@ -1142,18 +1142,18 @@ def main():
                     else:
                         df_titles_filter["_dt"] = pd.NaT
 
-                    # Lưu trạng thái bộ lọc vào session_state để không bị mất khi rerun
+                    # Khởi tạo giá trị bộ lọc an toàn trên session_state bao trùm mọi khoảng thời gian từ quá khứ đến tương lai
                     if "dash_from_my" not in st.session_state:
-                        st.session_state["dash_from_my"] = "01/2026"
+                        st.session_state["dash_from_my"] = "01/2020"
                     if "dash_to_my" not in st.session_state:
-                        st.session_state["dash_to_my"] = "12/2026"
+                        st.session_state["dash_to_my"] = "12/2030"
 
                     col_f1, col_f2 = st.columns(2, gap="medium")
                     with col_f1:
-                        from_input = st.text_input("📅 Từ tháng/năm (MM/YYYY):", value=st.session_state["dash_from_my"], placeholder="VD: 08/2026", key="dash_from_my_input", label_visibility="visible")
+                        from_input = st.text_input("📅 Từ tháng/năm (MM/YYYY):", value=st.session_state["dash_from_my"], placeholder="VD: 01/2026", key="dash_from_input_key")
                         st.session_state["dash_from_my"] = from_input
                     with col_f2:
-                        to_input = st.text_input("📅 Đến tháng/năm (MM/YYYY):", value=st.session_state["dash_to_my"], placeholder="VD: 12/2026", key="dash_to_my_input", label_visibility="visible")
+                        to_input = st.text_input("📅 Đến tháng/năm (MM/YYYY):", value=st.session_state["dash_to_my"], placeholder="VD: 12/2026", key="dash_to_input_key")
                         st.session_state["dash_to_my"] = to_input
 
                     def parse_custom_my(my_str):
@@ -1317,37 +1317,42 @@ def main():
                                             st.dataframe(df_missing_staff[cols_to_show], use_container_width=True, height=220, hide_index=True)
                                             
                                             st.markdown("---")
-                                            selected_missing_name = st.selectbox("👉 Chọn nhân sự vắng có phép:", ["-- Chọn nhân sự --"] + df_missing_staff["Họ tên"].tolist(), key="select_excused_absence")
-                                            
-                                            if selected_missing_name != "-- Chọn nhân sự --":
+                                            # Sử dụng form riêng biệt cho việc nhập lý do vắng có phép để tránh xung đột session
+                                            with st.form(key=f"form_excused_{selected_detail_event}"):
+                                                selected_missing_name = st.selectbox("👉 Chọn nhân sự vắng có phép:", ["-- Chọn nhân sự --"] + df_missing_staff["Họ tên"].tolist())
                                                 excused_reason = st.text_input("Nhập lý do xin phép:", placeholder="Ví dụ: Phép năm, công tác, ốm...")
-                                                if st.button("💾 Xác nhận Vắng có phép", use_container_width=True):
-                                                    matched_title_row = df_titles[df_titles["Sự kiện"] == selected_detail_event]
-                                                    event_date_str = matched_title_row.iloc[0]["Ngày tổ chức"] if not matched_title_row.empty and "Ngày tổ chức" in matched_title_row.columns else datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%d/%m/%Y")
+                                                submit_excused = st.form_submit_button("💾 Xác nhận Vắng có phép", use_container_width=True)
 
-                                                    excused_record = {
-                                                        "Nội dung": selected_detail_event,
-                                                        "Ngày tổ chức": event_date_str,
-                                                        "Họ tên": selected_missing_name,
-                                                        "Phòng ban": df_missing_staff[df_missing_staff["Họ tên"] == selected_missing_name]["Phòng ban"].values[0] if "Phòng ban" in df_missing_staff.columns else "",
-                                                        "Chức vụ": df_missing_staff[df_missing_staff["Họ tên"] == selected_missing_name]["Chức vụ"].values[0] if "Chức vụ" in df_missing_staff.columns else "",
-                                                        "Thời gian điểm danh": datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%d/%m/%Y %H:%M:%S"),
-                                                        "Mã Ảnh Drive": f"Vắng có phép: {excused_reason}"
-                                                    }
-                                                    
-                                                    if os.path.exists(ATTENDANCE_FILE):
-                                                        df_att_current = pd.read_excel(ATTENDANCE_FILE)
-                                                        if "Nội dung Nghị quyết" in df_att_current.columns:
-                                                            df_att_current = df_att_current.rename(columns={"Nội dung Nghị quyết": "Nội dung"})
-                                                        if "Ngày học" in df_att_current.columns:
-                                                            df_att_current = df_att_current.rename(columns={"Ngày học": "Ngày tổ chức"})
-                                                        df_att_current = pd.concat([df_att_current, pd.DataFrame([excused_record])], ignore_index=True)
+                                                if submit_excused:
+                                                    if selected_missing_name == "-- Chọn nhân sự --":
+                                                        st.warning("⚠️ Vui lòng chọn nhân sự cần báo phép!")
                                                     else:
-                                                        df_att_current = pd.DataFrame([excused_record])
-                                                    
-                                                    df_att_current.to_excel(ATTENDANCE_FILE, index=False)
-                                                    st.success(f"✨ Đã ghi nhận '{selected_missing_name}' vắng có phép thành công!")
-                                                    st.rerun()
+                                                        matched_title_row = df_titles[df_titles["Sự kiện"] == selected_detail_event]
+                                                        event_date_str = matched_title_row.iloc[0]["Ngày tổ chức"] if not matched_title_row.empty and "Ngày tổ chức" in matched_title_row.columns else datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%d/%m/%Y")
+
+                                                        excused_record = {
+                                                            "Nội dung": selected_detail_event,
+                                                            "Ngày tổ chức": event_date_str,
+                                                            "Họ tên": selected_missing_name,
+                                                            "Phòng ban": df_missing_staff[df_missing_staff["Họ tên"] == selected_missing_name]["Phòng ban"].values[0] if "Phòng ban" in df_missing_staff.columns else "",
+                                                            "Chức vụ": df_missing_staff[df_missing_staff["Họ tên"] == selected_missing_name]["Chức vụ"].values[0] if "Chức vụ" in df_missing_staff.columns else "",
+                                                            "Thời gian điểm danh": datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%d/%m/%Y %H:%M:%S"),
+                                                            "Mã Ảnh Drive": f"Vắng có phép: {excused_reason}"
+                                                        }
+                                                        
+                                                        if os.path.exists(ATTENDANCE_FILE):
+                                                            df_att_current = pd.read_excel(ATTENDANCE_FILE)
+                                                            if "Nội dung Nghị quyết" in df_att_current.columns:
+                                                                df_att_current = df_att_current.rename(columns={"Nội dung Nghị quyết": "Nội dung"})
+                                                            if "Ngày học" in df_att_current.columns:
+                                                                df_att_current = df_att_current.rename(columns={"Ngày học": "Ngày tổ chức"})
+                                                            df_att_current = pd.concat([df_att_current, pd.DataFrame([excused_record])], ignore_index=True)
+                                                        else:
+                                                            df_att_current = pd.DataFrame([excused_record])
+                                                        
+                                                        df_att_current.to_excel(ATTENDANCE_FILE, index=False)
+                                                        st.success(f"✨ Đã ghi nhận '{selected_missing_name}' vắng có phép thành công!")
+                                                        st.rerun()
                                         else:
                                             st.success("🎉 Tuyệt vời! Sự kiện này không có ai vắng mặt.")
                                     else:
