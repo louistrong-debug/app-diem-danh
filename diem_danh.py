@@ -102,7 +102,7 @@ def sync_to_google():
 
 
 def sync_from_google_to_local():
-    """Tải dữ liệu từ Google Sheets về lại file Excel cục bộ nhưng vẫn bảo vệ chuỗi ảnh Base64 local"""
+    """Tải dữ liệu từ Google Sheets về Local AN TOÀN (chỉ tải về nếu Cloud thực sự có dữ liệu, không ghi đè nếu cloud trống)"""
     try:
         scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
         creds_dict = dict(st.secrets["gcp_service_account"])
@@ -114,7 +114,7 @@ def sync_from_google_to_local():
             try:
                 ws = spreadsheet.worksheet(sheet_key)
                 data = ws.get_all_records()
-                if data:
+                if data:  # Chỉ cập nhật khi Google Sheets thực sự có dữ liệu
                     df_cloud = pd.DataFrame(data)
                     
                     if sheet_key == "ket_qua_diem_danh" and os.path.exists(filename):
@@ -129,7 +129,7 @@ def sync_from_google_to_local():
                     df_cloud.to_excel(filename, index=False)
                 else:
                     all_values = ws.get_all_values()
-                    if all_values:
+                    if all_values and len(all_values) > 1:
                         df_cloud = pd.DataFrame(all_values[1:], columns=all_values[0])
                         df_cloud.to_excel(filename, index=False)
             except Exception:
@@ -142,26 +142,29 @@ def load_data():
     if os.path.exists(EXCEL_FILE):
         try:
             df = pd.read_excel(EXCEL_FILE)
+            if not df.empty and "Họ tên" in df.columns:
+                # Đã có dữ liệu nhân sự thật, không ghi đè mẫu
+                pass
+            else:
+                raise ValueError()
         except Exception:
-            if os.path.exists(EXCEL_FILE):
-                os.remove(EXCEL_FILE)
             df = pd.DataFrame({
-                "STT": [1, 2, 3],
-                "Họ tên": ["Nguyễn Văn A", "Trần Thị B", "Lê Văn C"],
-                "Phòng ban": ["Phòng Tổ chức", "Phòng Đào tạo", "Ban Giám đốc"],
-                "Chức vụ": ["Nhân viên", "Chuyên viên", "Trưởng phòng"],
+                "STT": [1],
+                "Họ tên": ["Danh sách nhân sự trống - Vui lòng cập nhật"],
+                "Phòng ban": [""],
+                "Chức vụ": [""],
             })
             df.to_excel(EXCEL_FILE, index=False)
     else:
         df = pd.DataFrame({
-            "STT": [1, 2, 3],
-            "Họ tên": ["Nguyễn Văn A", "Trần Thị B", "Lê Văn C"],
-            "Phòng ban": ["Phòng Tổ chức", "Phòng Đào tạo", "Ban Giám đốc"],
-            "Chức vụ": ["Nhân viên", "Chuyên viên", "Trưởng phòng"],
+            "STT": [1],
+            "Họ tên": ["Danh sách nhân sự trống - Vui lòng cập nhật"],
+            "Phòng ban": [""],
+            "Chức vụ": [""],
         })
         df.to_excel(EXCEL_FILE, index=False)
     
-    if "Họ tên" in df.columns:
+    if "Họ tên" in df.columns and "Danh sách nhân sự trống" not in str(df["Họ tên"].values):
         df = df.copy()
         
         def vn_sort_key(full_name):
@@ -192,10 +195,8 @@ def load_titles():
                 df_t = df_t.rename(columns={"Tên Tiêu đề": "Sự kiện"})
             if "Ngày học" in df_t.columns:
                 df_t = df_t.rename(columns={"Ngày học": "Ngày tổ chức"})
-            if "Sự kiện" not in df_t.columns:
-                df_t["Sự kiện"] = []
-            if "Ngày tổ chức" not in df_t.columns:
-                df_t["Ngày tổ chức"] = []
+            if "Sự kiện" not in df_t.columns or "Ngày tổ chức" not in df_t.columns:
+                return pd.DataFrame(columns=["Sự kiện", "Ngày tổ chức"])
             return df_t
         except Exception:
             return pd.DataFrame(columns=["Sự kiện", "Ngày tổ chức"])
@@ -234,11 +235,14 @@ def load_users():
     if os.path.exists(USER_FILE):
         try:
             df_u = pd.read_excel(USER_FILE)
+            if "Tên đăng nhập" not in df_u.columns or "Mật khẩu" not in df_u.columns:
+                raise ValueError("Thiếu cột bắt buộc")
             if "Mật khẩu" in df_u.columns:
                 df_u["Mật khẩu"] = df_u["Mật khẩu"].astype(str)
             return df_u
         except Exception:
             pass
+            
     default_user = pd.DataFrame({
         "Tên đăng nhập": ["admin"],
         "Mật khẩu": ["123456"],
@@ -357,7 +361,6 @@ def apply_custom_css():
     """, unsafe_allow_html=True)
 
 
-# ========================== POPUP CẨM NANG VẬN HÀNH (ĐÃ THIẾT KẾ LẠI SINH ĐỘNG) ==========================
 @st.dialog("📖 Cẩm Nang Vận Hành Hệ Thống Điểm Danh")
 def operations_manual_dialog():
     st.markdown("""
@@ -405,7 +408,7 @@ def operations_manual_dialog():
 def success_attendance_dialog(selected_name, nq_title, formatted_time):
     st.markdown(f"""
         <div style="text-align: center; padding: 9px;">
-            <h3 style="color: #1E40AF !important; margin-bottom: 9px;">Xác nhận thành công! 👌</h2>
+            <h3 style="color: #1E40AF !important; margin-bottom: 9px;">Xác nhận thành công! 👌</h3>
             <p style="font-size: 16px; color: #1E293B; margin-bottom: 5px;">Cảm ơn đồng chí: <b>{selected_name}</b></p>
             <p style="font-size: 14px; color: #64748B;">Thời gian: {formatted_time}</p>
             <p style="font-size: 15px; color: #B91C1C; font-style: italic; margin-top: 10px;">"Chúc đồng chí sức khỏe và hoàn thành tốt nhiệm vụ!"</p>
@@ -1142,7 +1145,6 @@ def main():
 
                 st.markdown("---")
 
-                # ========================== KHUNG HỖ TRỢ KỸ THUẬT & CẨM NANG ==========================
                 st.markdown("""
                 <div style="background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%); padding: 25px; border-radius: 14px; border: 1px solid #CBD5E1; box-shadow: 0 4px 6px rgba(0,0,0,0.02); margin-top: 15px;">
                     <h4 style="color: #0F172A !important; margin-top: 0; margin-bottom: 12px; font-size: 20px !important;">🛠️ Hỗ trợ Kỹ thuật & Phát triển</h4>
