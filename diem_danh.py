@@ -337,7 +337,7 @@ def operations_manual_dialog():
         <p style="margin: 0 0 6px 0; font-size: 13.5px; color: #6B21A8; font-weight: 500;">Dùng tại Tab 5 để phân tích tổng hợp dành cho Quản trị viên:</p>
         <ul style="margin: 0; padding-left: 18px; font-size: 13.5px; color: #1F2937; line-height: 1.5;">
             <li>Theo dõi tỉ lệ chuyên cần trung bình qua biểu đồ trực quan sinh động.</li>
-            <li>Tra cứu nhanh danh sách nhân sự vắng mặt để có giải pháp đôn đốc kịp thời.</li>
+            <li>Tra cứu nhanh danh sách nhân sự vắng mặt và hỗ trợ cập nhật <b>vắng có phép</b>.</li>
         </ul>
     </div>
     """, unsafe_allow_html=True)
@@ -445,7 +445,6 @@ def main():
         page_title="TTTM SATRA Phạm Hùng - Hệ Thống Điểm Danh", layout="wide"
     )
     
-    # ❌ Đã gỡ bỏ hàm sync_from_google_to_local() chạy ngầm tự động theo đúng ý tưởng của bạn.
     apply_custom_css()
 
     query_params = st.query_params
@@ -878,7 +877,7 @@ def main():
                                 if str(img_data).startswith("data:image/"):
                                     st.markdown(f'<img src="{img_data}" width="220" style="border-radius: 10px; border: 2px solid #CBD5E1; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">', unsafe_allow_html=True)
                                 else:
-                                    st.info("ℹ️ Không có ảnh xác thực hoặc định dạng cũ.")
+                                    st.info(f"ℹ️ {img_data if img_data else 'Không có ảnh xác thực hoặc định dạng cũ.'}")
 
                     st.markdown("---")
                     col_btn1, col_btn2, col_btn3 = st.columns(3, gap="small")
@@ -977,7 +976,6 @@ def main():
             with rendered_tabs[3]:
                 st.markdown("### 🔐 Quản Trị Hệ Thống & Đồng Bộ Dữ Liệu")
 
-                # Trung tâm điều khiển đồng bộ thủ công 2 chiều theo ý bạn
                 st.markdown("<p style='font-size: 16px; font-weight: 700; color: #1E293B;'>☁️ Trung tâm điều khiển đồng bộ Google Sheets:</p>", unsafe_allow_html=True)
                 col_sync1, col_sync2 = st.columns(2, gap="medium")
                 
@@ -1288,15 +1286,43 @@ def main():
                                         st.info("ℹ️ Chưa có dữ liệu tham gia cho sự kiện này.")
 
                                 with col_ev_table:
-                                    st.markdown(f"#### ❌ Danh Sách Vắng Mặt Sự Kiện Này")
+                                    st.markdown(f"#### ❌ Quản Lý Vắng Mặt Sự Kiện Này")
                                     if not df_nhansu.empty and "Họ tên" in df_nhansu.columns:
                                         attended_names = df_event_att["Họ tên"].tolist() if not df_event_att.empty and "Họ tên" in df_event_att.columns else []
                                         df_missing_staff = df_nhansu[~df_nhansu["Họ tên"].isin(attended_names)].copy()
+                                        
                                         if not df_missing_staff.empty:
                                             df_missing_staff = df_missing_staff.reset_index(drop=True)
                                             df_missing_staff["STT"] = range(1, len(df_missing_staff) + 1)
                                             cols_to_show = [c for c in ["STT", "Họ tên", "Phòng ban", "Chức vụ"] if c in df_missing_staff.columns]
-                                            st.dataframe(df_missing_staff[cols_to_show], use_container_width=True, height=280, hide_index=True)
+                                            st.dataframe(df_missing_staff[cols_to_show], use_container_width=True, height=220, hide_index=True)
+                                            
+                                            # Tích hợp thêm tính năng cập nhật "Vắng có phép" an toàn giữ nguyên cấu trúc
+                                            st.markdown("---")
+                                            selected_missing_name = st.selectbox("👉 Chọn nhân sự vắng có phép:", ["-- Chọn nhân sự --"] + df_missing_staff["Họ tên"].tolist(), key="select_excused_absence")
+                                            
+                                            if selected_missing_name != "-- Chọn nhân sự --":
+                                                excused_reason = st.text_input("Nhập lý do xin phép:", placeholder="Ví dụ: Phép năm, công tác, ốm...")
+                                                if st.button("💾 Xác nhận Vắng có phép", use_container_width=True):
+                                                    excused_record = {
+                                                        "Nội dung": selected_detail_event,
+                                                        "Ngày học": "",
+                                                        "Họ tên": selected_missing_name,
+                                                        "Phòng ban": df_missing_staff[df_missing_staff["Họ tên"] == selected_missing_name]["Phòng ban"].values[0] if "Phòng ban" in df_missing_staff.columns else "",
+                                                        "Chức vụ": df_missing_staff[df_missing_staff["Họ tên"] == selected_missing_name]["Chức vụ"].values[0] if "Chức vụ" in df_missing_staff.columns else "",
+                                                        "Thời gian điểm danh": datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%d/%m/%Y %H:%M:%S"),
+                                                        "Mã Ảnh Drive": f"Vắng có phép: {excused_reason}"
+                                                    }
+                                                    
+                                                    if os.path.exists(ATTENDANCE_FILE):
+                                                        df_att_current = pd.read_excel(ATTENDANCE_FILE)
+                                                        df_att_current = pd.concat([df_att_current, pd.DataFrame([excused_record])], ignore_index=True)
+                                                    else:
+                                                        df_att_current = pd.DataFrame([excused_record])
+                                                    
+                                                    df_att_current.to_excel(ATTENDANCE_FILE, index=False)
+                                                    st.success(f"✨ Đã ghi nhận '{selected_missing_name}' vắng có phép thành công!")
+                                                    st.rerun()
                                         else:
                                             st.success("🎉 Tuyệt vời! Sự kiện này không có ai vắng mặt.")
                                     else:
