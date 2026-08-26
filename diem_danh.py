@@ -155,7 +155,6 @@ def load_titles():
             df_t = pd.read_excel(TITLES_FILE)
             if "Tên Tiêu đề" in df_t.columns:
                 df_t = df_t.rename(columns={"Tên Tiêu đề": "Sự kiện"})
-            # Chuẩn hóa tên cột thành "Ngày tổ chức"
             if "Ngày học" in df_t.columns:
                 df_t = df_t.rename(columns={"Ngày học": "Ngày tổ chức"})
             if "Sự kiện" not in df_t.columns or "Ngày tổ chức" not in df_t.columns:
@@ -833,7 +832,6 @@ def main():
                 if not df_att.empty:
                     if "Nội dung Nghị quyết" in df_att.columns:
                         df_att = df_att.rename(columns={"Nội dung Nghị quyết": "Nội dung"})
-                    # Chuẩn hóa tên cột ngày học thành ngày tổ chức
                     if "Ngày học" in df_att.columns:
                         df_att = df_att.rename(columns={"Ngày học": "Ngày tổ chức"})
                     df_att.to_excel(ATTENDANCE_FILE, index=False)
@@ -1144,11 +1142,19 @@ def main():
                     else:
                         df_titles_filter["_dt"] = pd.NaT
 
+                    # Lưu trạng thái bộ lọc vào session_state để không bị mất khi rerun
+                    if "dash_from_my" not in st.session_state:
+                        st.session_state["dash_from_my"] = "01/2026"
+                    if "dash_to_my" not in st.session_state:
+                        st.session_state["dash_to_my"] = "12/2026"
+
                     col_f1, col_f2 = st.columns(2, gap="medium")
                     with col_f1:
-                        from_input = st.text_input("📅 Từ tháng/năm (MM/YYYY):", value="01/2026", placeholder="VD: 08/2026", key="dash_from_my", label_visibility="visible")
+                        from_input = st.text_input("📅 Từ tháng/năm (MM/YYYY):", value=st.session_state["dash_from_my"], placeholder="VD: 08/2026", key="dash_from_my_input", label_visibility="visible")
+                        st.session_state["dash_from_my"] = from_input
                     with col_f2:
-                        to_input = st.text_input("📅 Đến tháng/năm (MM/YYYY):", value="12/2026", placeholder="VD: 12/2026", key="dash_to_my", label_visibility="visible")
+                        to_input = st.text_input("📅 Đến tháng/năm (MM/YYYY):", value=st.session_state["dash_to_my"], placeholder="VD: 12/2026", key="dash_to_my_input", label_visibility="visible")
+                        st.session_state["dash_to_my"] = to_input
 
                     def parse_custom_my(my_str):
                         try:
@@ -1159,8 +1165,8 @@ def main():
                             pass
                         return datetime.min
 
-                    from_date = parse_custom_my(from_input)
-                    to_date = parse_custom_my(to_input)
+                    from_date = parse_custom_my(st.session_state["dash_from_my"])
+                    to_date = parse_custom_my(st.session_state["dash_to_my"])
 
                     mask = df_titles_filter["_dt"].apply(lambda d: from_date <= datetime(d.year, d.month, 1) <= to_date if pd.notnull(d) else False)
                     df_titles = df_titles_filter[mask].copy()
@@ -1316,7 +1322,6 @@ def main():
                                             if selected_missing_name != "-- Chọn nhân sự --":
                                                 excused_reason = st.text_input("Nhập lý do xin phép:", placeholder="Ví dụ: Phép năm, công tác, ốm...")
                                                 if st.button("💾 Xác nhận Vắng có phép", use_container_width=True):
-                                                    # Lấy chính xác Ngày tổ chức từ danh sách sự kiện gán vào record
                                                     matched_title_row = df_titles[df_titles["Sự kiện"] == selected_detail_event]
                                                     event_date_str = matched_title_row.iloc[0]["Ngày tổ chức"] if not matched_title_row.empty and "Ngày tổ chức" in matched_title_row.columns else datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%d/%m/%Y")
 
@@ -1332,7 +1337,8 @@ def main():
                                                     
                                                     if os.path.exists(ATTENDANCE_FILE):
                                                         df_att_current = pd.read_excel(ATTENDANCE_FILE)
-                                                        # Chuẩn hóa tên cột cũ nếu có
+                                                        if "Nội dung Nghị quyết" in df_att_current.columns:
+                                                            df_att_current = df_att_current.rename(columns={"Nội dung Nghị quyết": "Nội dung"})
                                                         if "Ngày học" in df_att_current.columns:
                                                             df_att_current = df_att_current.rename(columns={"Ngày học": "Ngày tổ chức"})
                                                         df_att_current = pd.concat([df_att_current, pd.DataFrame([excused_record])], ignore_index=True)
