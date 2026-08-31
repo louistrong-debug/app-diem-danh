@@ -249,7 +249,7 @@ def apply_custom_css():
             /* CSS tối ưu riêng cho điện thoại di động */
             @media (max-width: 768px) {
                 .main-title {
-                    font-size: 15px !important; /* Thu nhỏ tiêu đề chi bộ để không bị xuống dòng */
+                    font-size: 16px !important; /* Thu nhỏ tiêu đề chi bộ để không bị xuống dòng */
                     white-space: nowrap;       /* Giữ nội dung cố định trên 1 dòng */
                 }
                 .mobile-event-title {
