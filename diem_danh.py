@@ -245,6 +245,18 @@ def apply_custom_css():
                 margin: 0;
                 letter-spacing: 0.3px;
             }
+            
+            /* CSS tối ưu riêng cho điện thoại di động */
+            @media (max-width: 768px) {
+                .main-title {
+                    font-size: 15px !important; /* Thu nhỏ tiêu đề chi bộ để không bị xuống dòng */
+                    white-space: nowrap;       /* Giữ nội dung cố định trên 1 dòng */
+                }
+                .mobile-event-title {
+                    font-size: 20px !important; /* Thu nhỏ tiêu đề sự kiện trên điện thoại */
+                }
+            }
+
             .stTabs [data-baseweb="tab-list"] {
                 gap: 12px;
                 background-color: #E2E8F0;
@@ -487,10 +499,10 @@ def main():
                 pass
 
         st.markdown(f"""
-            <div style="background-color: #FFFFFF; padding: 35px; border-radius: 16px; text-align: center; margin: 0 auto; max-width: 700px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); border: 1px solid #E2E8F0;">
-                <h2 style="color: #0F172A; margin: 0; font-size: 30px !important;">📌 {nq_title}</h2>
-                <p style="color: #475569; font-size: 22px !important; margin-top: 15px; font-weight: 600;">📅 Ngày tổ chức: {nq_date}</p>
-                <hr style="margin: 20px 0; border: none; border-top: 1px solid #E2E8F0;">
+            <div style="background-color: #FFFFFF; padding: 25px; border-radius: 16px; text-align: center; margin: 0 auto; max-width: 700px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); border: 1px solid #E2E8F0;">
+                <h2 class="mobile-event-title" style="color: #0F172A; margin: 0; font-size: 27px !important;">📌 {nq_title}</h2>
+                <p style="color: #475569; font-size: 18px !important; margin-top: 12px; font-weight: 600;">📅 Ngày tổ chức: {nq_date}</p>
+                <hr style="margin: 15px 0; border: none; border-top: 1px solid #E2E8F0;">
             </div>
         """, unsafe_allow_html=True)
 
@@ -1142,7 +1154,6 @@ def main():
                     else:
                         df_titles_filter["_dt"] = pd.NaT
 
-                    # Khởi tạo giá trị bộ lọc an toàn trên session_state bao trùm mọi khoảng thời gian từ quá khứ đến tương lai
                     if "dash_from_my" not in st.session_state:
                         st.session_state["dash_from_my"] = "01/2020"
                     if "dash_to_my" not in st.session_state:
@@ -1317,7 +1328,6 @@ def main():
                                             st.dataframe(df_missing_staff[cols_to_show], use_container_width=True, height=220, hide_index=True)
                                             
                                             st.markdown("---")
-                                            # Sử dụng form riêng biệt cho việc nhập lý do vắng có phép để tránh xung đột session
                                             with st.form(key=f"form_excused_{selected_detail_event}"):
                                                 selected_missing_name = st.selectbox("👉 Chọn nhân sự vắng có phép:", ["-- Chọn nhân sự --"] + df_missing_staff["Họ tên"].tolist())
                                                 excused_reason = st.text_input("Nhập lý do xin phép:", placeholder="Ví dụ: Phép năm, công tác, ốm...")
