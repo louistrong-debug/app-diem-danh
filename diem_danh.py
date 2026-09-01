@@ -473,7 +473,7 @@ def main():
 
     st.markdown("""
         <div class="app-header">
-            <p class="main-title">🏢 CHI BỘ TTTM SATRA ĐƯỜNG PHẠM HÙNG</p>
+            <p class="main-title">🏢 CHI BỘ TTTM SATRA PHẠM HÙNG</p>
             <p class="sub-title">📋 HỆ THỐNG QUẢN LÝ ĐIỂM DANH</p>
             <p class="ai-badge">✨ Ứng dụng hỗ trợ bởi Trí tuệ Nhân tạo (AI)</p>
         </div>
